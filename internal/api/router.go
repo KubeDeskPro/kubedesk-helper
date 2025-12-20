@@ -18,6 +18,7 @@ func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
 	execHandler := &ExecHandler{sessionMgr: sessionMgr}
 	proxyHandler := &ProxyHandler{sessionMgr: sessionMgr}
 	sessionCleanupHandler := NewSessionCleanupHandler(sessionMgr)
+	helmHandler := NewHelmHandler(sessionMgr)
 
 	// Existing API endpoints (backward compatibility)
 	r.HandleFunc("/health", healthHandler.Handle).Methods("GET")
@@ -58,6 +59,32 @@ func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
 
 	// Session cleanup endpoint
 	r.HandleFunc("/sessions/cleanup", sessionCleanupHandler.Cleanup).Methods("POST")
+
+	// Helm endpoints
+	r.HandleFunc("/helm/health", helmHandler.Health).Methods("GET")
+
+	// Helm read-only operations (synchronous)
+	r.HandleFunc("/helm/list", helmHandler.List).Methods("POST")
+	r.HandleFunc("/helm/status", helmHandler.Status).Methods("POST")
+	r.HandleFunc("/helm/get/values", helmHandler.GetValues).Methods("POST")
+	r.HandleFunc("/helm/get/manifest", helmHandler.GetManifest).Methods("POST")
+	r.HandleFunc("/helm/history", helmHandler.History).Methods("POST")
+
+	// Helm raw command execution
+	r.HandleFunc("/helm/command", helmHandler.RawCommand).Methods("POST")
+
+	// Helm write operations (synchronous)
+	r.HandleFunc("/helm/rollback", helmHandler.Rollback).Methods("POST")
+	r.HandleFunc("/helm/uninstall", helmHandler.Uninstall).Methods("POST")
+
+	// Helm write operations (async)
+	r.HandleFunc("/helm/rollback/start", helmHandler.RollbackStart).Methods("POST")
+	r.HandleFunc("/helm/uninstall/start", helmHandler.UninstallStart).Methods("POST")
+
+	// Helm operation management
+	r.HandleFunc("/helm/operation/{operationId}/status", helmHandler.OperationStatus).Methods("GET")
+	r.HandleFunc("/helm/operation/{operationId}/cancel", helmHandler.OperationCancel).Methods("DELETE")
+	r.HandleFunc("/helm/operations/list", helmHandler.OperationsList).Methods("GET")
 
 	return r
 }

@@ -16,10 +16,11 @@ import (
 type SessionType string
 
 const (
-	TypePortForward SessionType = "port-forward"
-	TypeExec        SessionType = "exec"
-	TypeProxy       SessionType = "proxy"
-	TypeShell       SessionType = "shell"
+	TypePortForward   SessionType = "port-forward"
+	TypeExec          SessionType = "exec"
+	TypeProxy         SessionType = "proxy"
+	TypeShell         SessionType = "shell"
+	TypeHelmOperation SessionType = "helm-operation"
 )
 
 // SessionStatus represents the status of a session
@@ -61,6 +62,12 @@ type Session struct {
 	// For shell sessions
 	ShellCommand string
 	ExitCode     *int32
+
+	// For Helm operations
+	HelmOperation string // install, upgrade, rollback, uninstall
+	ReleaseName   string
+	ChartName     string
+	Revision      int
 
 	// Temporary files to clean up when session ends
 	TempFiles []string

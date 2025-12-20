@@ -615,7 +615,7 @@ paths:
                   example: "a22d510f831cc112"
                 timeout:
                   type: integer
-                  description: Maximum seconds to wait for command to complete (default: 300)
+                  description: Maximum seconds to wait for command to complete (default 300)
                   example: 60
                   default: 300
       responses:
@@ -1240,6 +1240,619 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /helm/health:
+    get:
+      summary: Helm health check
+      description: |
+        Checks if Helm is installed and available in the PATH.
+        Returns Helm version if available.
+
+        **Use this endpoint to:**
+        - Verify Helm is installed before attempting Helm operations
+        - Get the installed Helm version
+        - Display helpful error messages if Helm is missing
+
+      operationId: helmHealth
+      responses:
+        '200':
+          description: Helm is available
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - available
+                  - version
+                properties:
+                  available:
+                    type: boolean
+                    example: true
+                  version:
+                    type: string
+                    example: "v3.13.0"
+        '503':
+          description: Helm is not available
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - available
+                  - error
+                properties:
+                  available:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                    example: "Helm not found in PATH. Please install Helm: https://helm.sh/docs/intro/install/"
+
+  /helm/list:
+    post:
+      summary: List Helm releases
+      description: |
+        Lists all Helm releases in the specified namespace or all namespaces.
+        This is a synchronous operation that returns immediately.
+
+      operationId: helmList
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                namespace:
+                  type: string
+                  description: Namespace to list releases from (default current namespace)
+                  example: "default"
+                allNamespaces:
+                  type: boolean
+                  description: List releases from all namespaces
+                  example: false
+                kubeconfig:
+                  type: string
+                  description: Kubeconfig content (YAML)
+                context:
+                  type: string
+                  description: Kubectl context name
+                clusterHash:
+                  type: string
+                  description: Cluster hash for validation
+                  example: "a22d510f831cc112"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - output
+                  - exitCode
+                  - duration
+                properties:
+                  output:
+                    type: string
+                    description: JSON output from helm list
+                  exitCode:
+                    type: integer
+                    example: 0
+                  duration:
+                    type: number
+                    format: float
+                    example: 0.5
+                  error:
+                    type: string
+                    description: Error message if exitCode != 0
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Helm command failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /helm/status:
+    post:
+      summary: Get Helm release status
+      description: |
+        Gets the status of a Helm release.
+        This is a synchronous operation that returns immediately.
+
+      operationId: helmStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                  example: "my-app"
+                namespace:
+                  type: string
+                  example: "default"
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+                  example: "a22d510f831cc112"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+        '400':
+          description: Invalid request
+        '500':
+          description: Helm command failed
+
+  /helm/get/values:
+    post:
+      summary: Get Helm release values
+      description: Get the values for a Helm release (optionally for a specific revision)
+      operationId: helmGetValues
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                  example: "my-app"
+                namespace:
+                  type: string
+                  example: "default"
+                revision:
+                  type: integer
+                  description: Specific revision (0 = current)
+                  example: 0
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+
+  /helm/get/manifest:
+    post:
+      summary: Get Helm release manifest
+      description: Get the Kubernetes manifest for a Helm release
+      operationId: helmGetManifest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                namespace:
+                  type: string
+                revision:
+                  type: integer
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+
+  /helm/history:
+    post:
+      summary: Get Helm release history
+      description: Get the revision history for a Helm release
+      operationId: helmHistory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                namespace:
+                  type: string
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+
+  /helm/command:
+    post:
+      summary: Execute raw Helm command
+      description: |
+        Executes a raw Helm command synchronously.
+        Similar to `/command` endpoint but for Helm specifically.
+
+        **Use this for:**
+        - Any Helm command not covered by specific endpoints
+        - Custom Helm operations
+        - Advanced Helm features
+
+        **Examples:**
+        - `["search", "repo", "nginx"]`
+        - `["show", "values", "stable/nginx"]`
+        - `["repo", "list"]`
+        - `["plugin", "list"]`
+
+      operationId: helmRawCommand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - args
+              properties:
+                args:
+                  type: array
+                  items:
+                    type: string
+                  description: Helm command arguments (without 'helm' prefix)
+                  example: ["list", "--namespace", "default"]
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+        '400':
+          description: Invalid request
+        '500':
+          description: Helm command failed
+
+  /helm/rollback:
+    post:
+      summary: Rollback Helm release (synchronous)
+      description: |
+        Rolls back a release to a previous revision synchronously.
+        Waits for the rollback to complete before returning.
+
+        **Use this when:**
+        - You want immediate feedback on success/failure
+        - You don't need background processing
+        - Rollback is expected to be quick
+
+        **For long-running rollbacks with --wait flag, use `/helm/rollback/start` instead.**
+
+      operationId: helmRollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                  example: "my-app"
+                revision:
+                  type: integer
+                  description: Revision to rollback to (0 = previous revision)
+                  example: 0
+                namespace:
+                  type: string
+                  example: "default"
+                wait:
+                  type: boolean
+                  description: Wait for resources to be ready
+                  example: false
+                timeout:
+                  type: integer
+                  description: Timeout in seconds
+                  example: 300
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+        '400':
+          description: Invalid request
+        '500':
+          description: Rollback failed
+
+  /helm/rollback/start:
+    post:
+      summary: Start Helm rollback operation
+      description: |
+        Starts a Helm rollback operation asynchronously.
+        Rolls back to a previous revision (or previous revision if not specified).
+      operationId: helmRollbackStart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                revision:
+                  type: integer
+                  description: Revision to rollback to (0 = previous)
+                  example: 0
+                namespace:
+                  type: string
+                wait:
+                  type: boolean
+                timeout:
+                  type: integer
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Operation started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmOperationResponse'
+        '409':
+          description: Conflict - operation already in progress
+
+  /helm/uninstall:
+    post:
+      summary: Uninstall Helm release (synchronous)
+      description: |
+        Uninstalls a release synchronously.
+        Waits for the uninstall to complete before returning.
+
+        **Use this when:**
+        - You want immediate feedback on success/failure
+        - You don't need background processing
+        - Uninstall is expected to be quick
+
+        **For long-running uninstalls with --wait flag, use `/helm/uninstall/start` instead.**
+
+      operationId: helmUninstall
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                  example: "my-app"
+                namespace:
+                  type: string
+                  example: "default"
+                wait:
+                  type: boolean
+                  description: Wait for resources to be deleted
+                  example: false
+                timeout:
+                  type: integer
+                  description: Timeout in seconds
+                  example: 300
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmSyncResponse'
+        '400':
+          description: Invalid request
+        '500':
+          description: Uninstall failed
+
+  /helm/uninstall/start:
+    post:
+      summary: Start Helm uninstall operation
+      description: |
+        Starts a Helm uninstall operation asynchronously.
+        Removes the release and all associated resources.
+      operationId: helmUninstallStart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - releaseName
+              properties:
+                releaseName:
+                  type: string
+                namespace:
+                  type: string
+                wait:
+                  type: boolean
+                timeout:
+                  type: integer
+                kubeconfig:
+                  type: string
+                context:
+                  type: string
+                clusterHash:
+                  type: string
+      responses:
+        '200':
+          description: Operation started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmOperationResponse'
+        '409':
+          description: Conflict - operation already in progress
+
+  /helm/operation/{operationId}/status:
+    get:
+      summary: Get Helm operation status
+      description: |
+        Gets the current status of a Helm operation.
+        Poll this endpoint to check if an async operation has completed.
+      operationId: helmOperationStatus
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema:
+            type: string
+          example: "helm-op-abc123"
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelmOperationStatusResponse'
+        '404':
+          description: Operation not found
+
+  /helm/operation/{operationId}/cancel:
+    delete:
+      summary: Cancel Helm operation
+      description: |
+        Cancels a running Helm operation.
+        Kills the Helm process and releases the operation lock.
+      operationId: helmOperationCancel
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Operation cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "cancelled"
+                  operationId:
+                    type: string
+        '404':
+          description: Operation not found
+        '400':
+          description: Operation is not running
+
+  /helm/operations/list:
+    get:
+      summary: List all Helm operations
+      description: |
+        Lists all Helm operations (running, completed, failed).
+        Useful for debugging and monitoring.
+      operationId: helmOperationsList
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  operations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        operationId:
+                          type: string
+                        operation:
+                          type: string
+                          example: "install"
+                        releaseName:
+                          type: string
+                        namespace:
+                          type: string
+                        status:
+                          type: string
+                          example: "running"
+                        startedAt:
+                          type: string
+                          format: date-time
+                        clusterHash:
+                          type: string
+                        context:
+                          type: string
+                        exitCode:
+                          type: integer
+
 components:
   schemas:
     Error:
@@ -1250,5 +1863,77 @@ components:
         error:
           type: string
           example: "Invalid request"
+
+    HelmSyncResponse:
+      type: object
+      required:
+        - output
+        - exitCode
+        - duration
+      properties:
+        output:
+          type: string
+          description: Command output (stdout + stderr)
+        exitCode:
+          type: integer
+          description: Exit code (0 = success)
+          example: 0
+        duration:
+          type: number
+          format: float
+          description: Duration in seconds
+          example: 1.5
+        error:
+          type: string
+          description: Error message if exitCode != 0
+
+    HelmOperationResponse:
+      type: object
+      required:
+        - operationId
+        - status
+      properties:
+        operationId:
+          type: string
+          description: Unique operation ID
+          example: "helm-op-abc123"
+        status:
+          type: string
+          description: Operation status
+          example: "running"
+        message:
+          type: string
+          description: Human-readable message
+          example: "Helm install operation started"
+
+    HelmOperationStatusResponse:
+      type: object
+      required:
+        - operationId
+        - status
+        - output
+        - startedAt
+        - duration
+      properties:
+        operationId:
+          type: string
+        status:
+          type: string
+          description: "running, stopped, or failed"
+          example: "running"
+        output:
+          type: string
+          description: Command output (currently not captured in real-time)
+        exitCode:
+          type: integer
+          description: Exit code (only present when operation completes)
+          example: 0
+        startedAt:
+          type: string
+          format: date-time
+        duration:
+          type: number
+          format: float
+          description: Duration in seconds since start
 
 
