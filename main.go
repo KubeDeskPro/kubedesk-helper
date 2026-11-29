@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kubedeskpro/kubedesk-helper/internal/api"
+	"github.com/kubedeskpro/kubedesk-helper/internal/appkey"
 	"github.com/kubedeskpro/kubedesk-helper/internal/logging"
 	"github.com/kubedeskpro/kubedesk-helper/internal/session"
 )
@@ -41,12 +42,23 @@ func main() {
 	slog.Info("Starting KubeDesk Helper", "version", version, "port", port, "logLevel", logLevel.String())
 	makeLogFilesPrivate()
 
+	// The key KubeDesk must send. Without it nothing but /health works, so don't start.
+	keyDir, err := appkey.Dir()
+	if err != nil {
+		log.Fatalf("No folder for the app key: %v", err)
+	}
+	key, err := appkey.LoadOrCreate(keyDir)
+	if err != nil {
+		log.Fatalf("Could not create the app key in %s: %v", keyDir, err)
+	}
+	slog.Info("App key ready", "folder", keyDir)
+
 	// Create session manager
 	sessionMgr := session.NewManager()
 
 	// Create HTTP server
 	server := &http.Server{
-		Handler:           api.NewHandler(version, sessionMgr, port),
+		Handler:           api.NewHandler(version, sessionMgr, port, key),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		// No WriteTimeout: it cut off every response after 15s, while /exec may run for minutes
@@ -99,7 +111,6 @@ func main() {
 		asyncLogger.Close()
 	}
 }
-
 
 // listenLoopback listens on 127.0.0.1 and, when the Mac has it, ::1.
 func listenLoopback(port int) ([]net.Listener, error) {

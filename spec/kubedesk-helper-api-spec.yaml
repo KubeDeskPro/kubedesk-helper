@@ -37,6 +37,11 @@ servers:
   - url: http://localhost:47823
     description: Local helper service
 
+# Every route but /health needs the app key (API version 3). The helper writes it to
+# ~/Library/Application Support/KubeDesk Helper/app-key, readable by the user only.
+security:
+  - appKey: []
+
 paths:
   /health:
     get:
@@ -44,7 +49,9 @@ paths:
       description: |
         Returns the helper version and status, the API version and the supported features.
         Helpers before API version 2 don't send apiVersion; they listened on every interface.
+        Needs no app key, so the app can tell "not running" from "can't read the key yet".
       operationId: getHealth
+      security: []
       responses:
         '200':
           description: Helper is healthy
@@ -66,12 +73,12 @@ paths:
                     example: "ok"
                   apiVersion:
                     type: integer
-                    example: 2
+                    example: 3
                   features:
                     type: array
                     items:
                       type: string
-                    example: ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only"]
+                    example: ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only", "app-key"]
 
   /kubectl:
     post:
@@ -1814,6 +1821,13 @@ paths:
                           type: integer
 
 components:
+  securitySchemes:
+    appKey:
+      type: http
+      scheme: bearer
+      description: |
+        The key in ~/Library/Application Support/KubeDesk Helper/app-key. Requests without it
+        get 401.
   schemas:
     Error:
       type: object

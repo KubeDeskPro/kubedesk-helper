@@ -9,10 +9,11 @@ import (
 //
 //	1: (no field) listens on every network interface, accepts any request
 //	2: loopback only, refuses requests from browsers, /proxy/{hash}/ and /helm/command removed
-const APIVersion = 2
+//	3: every route but /health needs the app key (package appkey)
+const APIVersion = 3
 
 // Features this helper supports, so the app can check instead of guessing from the version.
-var Features = []string{"kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only"}
+var Features = []string{"kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only", "app-key"}
 
 // HealthHandler handles /health endpoint
 type HealthHandler struct {

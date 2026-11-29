@@ -37,8 +37,13 @@ The helper runs as a background service on port **47823**.
   `Sec-Fetch-Site` other than `none`, and any request addressed to a host name other than
   `localhost`, `127.0.0.1` or `[::1]` (DNS rebinding). Requests with a body must be
   `Content-Type: application/json`.
-- Any program running as you can still call it. It runs commands as you, so it gives such a
-  program nothing it couldn't do already.
+- Every request but `/health` must carry the app key (`Authorization: Bearer <key>`). On
+  first start the helper writes a random key to
+  `~/Library/Application Support/KubeDesk Helper/app-key`, readable by you only. KubeDesk
+  reads it once you let it open that folder. Other users on the Mac, and sandboxed apps
+  that can connect to `127.0.0.1` but can't read your files, can't use the helper.
+- Programs running as you can read the key. The helper runs commands as you, so it gives
+  such a program nothing it couldn't do already.
 - Logs leave out kubeconfigs and tokens, and show commands and their output only with
   `LOG_LEVEL=debug`. The log files are readable by you only.
 
@@ -67,9 +72,16 @@ pkill kubedesk-helper
 ### Health Check
 ```bash
 GET /health
-Response: {"version": "2.2.0", "status": "ok", "apiVersion": 2,
-           "features": ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only"]}
+Response: {"version": "2.2.0", "status": "ok", "apiVersion": 3,
+           "features": ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only", "app-key"]}
 # apiVersion is missing from helpers that listened on every interface (before 2).
+```
+
+Every other endpoint needs the app key:
+
+```bash
+KEY=$(cat ~/Library/Application\ Support/KubeDesk\ Helper/app-key)
+curl -H "Authorization: Bearer $KEY" localhost:47823/shell/list
 ```
 
 ### Execute kubectl Command

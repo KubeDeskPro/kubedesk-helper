@@ -7,9 +7,10 @@ import (
 	"github.com/kubedeskpro/kubedesk-helper/internal/session"
 )
 
-// NewHandler is what the server serves: every route, behind the local-only check.
-func NewHandler(version string, sessionMgr *session.Manager, port int) http.Handler {
-	return LocalOnly(port, NewRouter(version, sessionMgr))
+// NewHandler is what the server serves: every route, behind the local-only check and the
+// app key.
+func NewHandler(version string, sessionMgr *session.Manager, port int, key string) http.Handler {
+	return LocalOnly(port, RequireKey(key, NewRouter(version, sessionMgr)))
 }
 
 // NewRouter creates and configures the HTTP router
@@ -93,4 +94,3 @@ func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
 
 	return r
 }
-
