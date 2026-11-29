@@ -41,7 +41,9 @@ paths:
   /health:
     get:
       summary: Health check
-      description: Returns the helper version and status
+      description: |
+        Returns the helper version and status, the API version and the supported features.
+        Helpers before API version 2 don't send apiVersion; they listened on every interface.
       operationId: getHealth
       responses:
         '200':
@@ -53,13 +55,23 @@ paths:
                 required:
                   - version
                   - status
+                  - apiVersion
+                  - features
                 properties:
                   version:
                     type: string
-                    example: "2.0.0"
+                    example: "2.2.0"
                   status:
                     type: string
                     example: "ok"
+                  apiVersion:
+                    type: integer
+                    example: 2
+                  features:
+                    type: array
+                    items:
+                      type: string
+                    example: ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only"]
 
   /kubectl:
     post:
@@ -975,8 +987,8 @@ paths:
         This is transparent to the app and improves performance.
 
         **App Usage:**
-        After starting a proxy, use the returned `clusterHash` to make requests via:
-        `/proxy/{clusterHash}/api/v1/pods` (not the port number!)
+        Connect to kubectl proxy on the returned `port` (it listens on localhost only). Stop it
+        with `DELETE /proxy/stop/{sessionId}`.
 
       operationId: startProxy
       requestBody:
@@ -1054,7 +1066,7 @@ paths:
         **Use this to:**
         - Verify a cluster hash points to the expected context
         - Check if a proxy is running for a cluster
-        - Get the port number for a cluster (though you should use /proxy/{clusterHash}/* instead)
+        - Get the port number for a cluster
 
         **Example:**
         ```swift
@@ -1503,58 +1515,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HelmSyncResponse'
-
-  /helm/command:
-    post:
-      summary: Execute raw Helm command
-      description: |
-        Executes a raw Helm command synchronously.
-        Similar to `/command` endpoint but for Helm specifically.
-
-        **Use this for:**
-        - Any Helm command not covered by specific endpoints
-        - Custom Helm operations
-        - Advanced Helm features
-
-        **Examples:**
-        - `["search", "repo", "nginx"]`
-        - `["show", "values", "stable/nginx"]`
-        - `["repo", "list"]`
-        - `["plugin", "list"]`
-
-      operationId: helmRawCommand
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - args
-              properties:
-                args:
-                  type: array
-                  items:
-                    type: string
-                  description: Helm command arguments (without 'helm' prefix)
-                  example: ["list", "--namespace", "default"]
-                kubeconfig:
-                  type: string
-                context:
-                  type: string
-                clusterHash:
-                  type: string
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HelmSyncResponse'
-        '400':
-          description: Invalid request
-        '500':
-          description: Helm command failed
 
   /helm/rollback:
     post:
