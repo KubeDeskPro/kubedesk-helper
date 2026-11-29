@@ -112,7 +112,7 @@ func NewAsyncLogger(w io.Writer, level slog.Level, queueSize int) *slog.Logger {
 		Level: level,
 	})
 
-	asyncHandler := NewAsyncHandler(jsonHandler, queueSize)
+	asyncHandler := NewAsyncHandler(NewRedactingHandler(jsonHandler), queueSize)
 
 	return slog.New(asyncHandler)
 }

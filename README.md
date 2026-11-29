@@ -30,6 +30,18 @@ make install
 
 The helper runs as a background service on port **47823**.
 
+### Who can use it
+
+- It listens on `127.0.0.1` and `::1` only: other computers on the network can't connect.
+- It refuses requests from web browsers: any request with an `Origin` header or a
+  `Sec-Fetch-Site` other than `none`, and any request addressed to a host name other than
+  `localhost`, `127.0.0.1` or `[::1]` (DNS rebinding). Requests with a body must be
+  `Content-Type: application/json`.
+- Any program running as you can still call it. It runs commands as you, so it gives such a
+  program nothing it couldn't do already.
+- Logs leave out kubeconfigs and tokens, and show commands and their output only with
+  `LOG_LEVEL=debug`. The log files are readable by you only.
+
 ### Start the Helper
 
 ```bash
@@ -55,7 +67,9 @@ pkill kubedesk-helper
 ### Health Check
 ```bash
 GET /health
-Response: {"version": "2.0.0", "status": "ok"}
+Response: {"version": "2.2.0", "status": "ok", "apiVersion": 2,
+           "features": ["kubectl", "exec-auth", "shell", "exec", "port-forward", "proxy", "helm", "local-only"]}
+# apiVersion is missing from helpers that listened on every interface (before 2).
 ```
 
 ### Execute kubectl Command

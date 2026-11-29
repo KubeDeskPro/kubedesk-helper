@@ -1,9 +1,16 @@
 package api
 
 import (
+	"net/http"
+
 	"github.com/gorilla/mux"
 	"github.com/kubedeskpro/kubedesk-helper/internal/session"
 )
+
+// NewHandler is what the server serves: every route, behind the local-only check.
+func NewHandler(version string, sessionMgr *session.Manager, port int) http.Handler {
+	return LocalOnly(port, NewRouter(version, sessionMgr))
+}
 
 // NewRouter creates and configures the HTTP router
 func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
@@ -51,11 +58,9 @@ func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
 	r.HandleFunc("/proxy/list", proxyHandler.List).Methods("GET")
 	r.HandleFunc("/proxy/verify/{clusterHash}", proxyHandler.Verify).Methods("GET")
 
-	// Proxy router - routes requests to the correct kubectl proxy based on cluster hash
-	// This allows the app to make requests through the helper instead of directly to kubectl proxy
-	// Pattern: /proxy/{clusterHash}/api/v1/pods -> routes to kubectl proxy for that cluster
-	proxyRouterHandler := NewProxyRouterHandler(sessionMgr)
-	r.PathPrefix("/proxy/{clusterHash}/").HandlerFunc(proxyRouterHandler.Route)
+	// No /proxy/{clusterHash}/... pass-through to kubectl proxy: it handed the user's cluster
+	// access to any caller, and dropped kubectl proxy's own checks. The app talks to the
+	// kubectl proxy port directly.
 
 	// Session cleanup endpoint
 	r.HandleFunc("/sessions/cleanup", sessionCleanupHandler.Cleanup).Methods("POST")
@@ -70,8 +75,8 @@ func NewRouter(version string, sessionMgr *session.Manager) *mux.Router {
 	r.HandleFunc("/helm/get/manifest", helmHandler.GetManifest).Methods("POST")
 	r.HandleFunc("/helm/history", helmHandler.History).Methods("POST")
 
-	// Helm raw command execution
-	r.HandleFunc("/helm/command", helmHandler.RawCommand).Methods("POST")
+	// No raw /helm/command: helm flags such as --post-renderer run programs. Each operation
+	// has its own endpoint.
 
 	// Helm write operations (synchronous)
 	r.HandleFunc("/helm/rollback", helmHandler.Rollback).Methods("POST")

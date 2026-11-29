@@ -34,8 +34,8 @@ type ProxyStartRequest struct {
 // ProxyStartResponse represents a proxy start response
 type ProxyStartResponse struct {
 	SessionID   string `json:"sessionId"`
-	Port        int    `json:"port"`        // Deprecated: App should use /proxy/{clusterHash}/* instead
-	ClusterHash string `json:"clusterHash"` // Use this to route requests via /proxy/{clusterHash}/*
+	Port        int    `json:"port"`        // The app connects to kubectl proxy on this port
+	ClusterHash string `json:"clusterHash"`
 	Status      string `json:"status"`
 }
 

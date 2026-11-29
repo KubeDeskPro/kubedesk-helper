@@ -456,39 +456,6 @@ func (h *HelmHandler) sendSyncResponse(w http.ResponseWriter, result HelmSyncRes
 	json.NewEncoder(w).Encode(result)
 }
 
-// RawCommand handles POST /helm/command - executes raw helm commands
-func (h *HelmHandler) RawCommand(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Args        []string `json:"args"`
-		Kubeconfig  string   `json:"kubeconfig,omitempty"`
-		Context     string   `json:"context,omitempty"`
-		ClusterHash string   `json:"clusterHash,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	if len(req.Args) == 0 {
-		http.Error(w, "Missing required field: args", http.StatusBadRequest)
-		return
-	}
-
-	// Validate cluster hash
-	clusterHash, err := h.validateAndRegisterClusterHash(req.Kubeconfig, req.Context, req.ClusterHash)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// Execute raw helm command
-	result := h.executeHelmCommand(r.Context(), strings.Join(req.Args, " "), req.Kubeconfig, req.Context, clusterHash, func(args []string) []string {
-		return req.Args
-	})
-
-	h.sendSyncResponse(w, result)
-}
-
 // Rollback handles POST /helm/rollback - synchronous rollback
 func (h *HelmHandler) Rollback(w http.ResponseWriter, r *http.Request) {
 	var req HelmRollbackRequest
