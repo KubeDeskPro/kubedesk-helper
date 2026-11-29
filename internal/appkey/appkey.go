@@ -13,10 +13,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // FolderName is the folder in the user's Application Support (os.UserConfigDir on macOS).
@@ -54,7 +56,43 @@ func LoadOrCreate(dir string) (string, error) {
 		// Unreadable, not a plain file, or not a key: replace it rather than refuse to start.
 		_ = os.Remove(path)
 	}
-	return create(dir, path)
+	key, err = newKey()
+	if err != nil {
+		return "", err
+	}
+	return key, write(dir, path, key)
+}
+
+// Restore puts key back when the folder or file has gone or changed, as when the user
+// deleted the folder and KubeDesk created it again. The helper keeps using the key it started
+// with, so the app reads that one.
+func Restore(dir, key string) error {
+	if err := ensurePrivateDir(dir); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, FileName)
+	if current, err := read(path); err == nil && current == key {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		_ = os.Remove(path)
+	}
+	return write(dir, path, key)
+}
+
+// Keep calls Restore every interval until stop is closed.
+func Keep(dir, key string, interval time.Duration, stop <-chan struct{}) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			if err := Restore(dir, key); err != nil {
+				slog.Warn("Could not restore the app key", "folder", dir, "error", err)
+			}
+		}
+	}
 }
 
 // Valid reports whether s looks like a key this package wrote.
@@ -112,31 +150,30 @@ func read(path string) (string, error) {
 	return key, nil
 }
 
-// create writes a new key to a temporary file and renames it into place, so a reader never
-// sees half a key.
-func create(dir, path string) (string, error) {
+func newKey() (string, error) {
 	raw := make([]byte, keyBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
-	key := hex.EncodeToString(raw)
+	return hex.EncodeToString(raw), nil
+}
 
+// write puts key in a temporary file and renames it into place, so a reader never sees half
+// a key.
+func write(dir, path, key string) error {
 	tmp, err := os.CreateTemp(dir, ".app-key-*") // created 0600
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer os.Remove(tmp.Name()) // no-op after the rename
 	if _, err := tmp.WriteString(key + "\n"); err != nil {
 		tmp.Close()
-		return "", err
+		return err
 	}
 	if err := tmp.Close(); err != nil {
-		return "", err
+		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return "", err
-	}
-	return key, nil
+	return os.Rename(tmp.Name(), path)
 }
 
 func ownedByMe(info os.FileInfo) bool {

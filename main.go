@@ -52,6 +52,10 @@ func main() {
 		log.Fatalf("Could not create the app key in %s: %v", keyDir, err)
 	}
 	slog.Info("App key ready", "folder", keyDir)
+	// Put it back if the folder is deleted or the file changes, so the app recovers without a
+	// restart.
+	stopKeeping := make(chan struct{})
+	go appkey.Keep(keyDir, key, 3*time.Second, stopKeeping)
 
 	// Create session manager
 	sessionMgr := session.NewManager()
@@ -93,7 +97,8 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Stop cleanup goroutine
+	// Stop cleanup goroutines
+	close(stopKeeping)
 	sessionMgr.Shutdown()
 
 	// Stop all sessions
